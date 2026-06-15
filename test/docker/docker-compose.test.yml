@@ -1,0 +1,41 @@
+# E2E test stack: fresh Sonarr + Radarr with pre-seeded API keys, plus a mock
+# Torznab indexer. Brought up by `npm run e2e:up` / the CI e2e job.
+#
+# PUID/PGID=0 (root) is used ONLY here so the app can write to the bind-mounted
+# media folders without host-permission juggling — never do this in production.
+name: mcparr-e2e
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    environment:
+      PUID: "0"
+      PGID: "0"
+      TZ: Etc/UTC
+    volumes:
+      - ./sonarr:/config
+      - ./media/tv:/tv
+    ports:
+      - "8989:8989"
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    environment:
+      PUID: "0"
+      PGID: "0"
+      TZ: Etc/UTC
+    volumes:
+      - ./radarr:/config
+      - ./media/movies:/movies
+    ports:
+      - "7878:7878"
+
+  mock-indexer:
+    image: node:22-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "9117"
+    volumes:
+      - ./mock-indexer:/app:ro
+    ports:
+      - "9117:9117"

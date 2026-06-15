@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.local
+
+# E2E scratch volumes (created by the test docker-compose)
+test/docker/sonarr/*
+!test/docker/sonarr/config.xml
+test/docker/radarr/*
+!test/docker/radarr/config.xml
+test/docker/media/

@@ -1,0 +1,14 @@
+.git
+node_modules
+dist
+coverage
+tests
+test
+*.log
+.env
+.env.local
+.github
+.vscode
+.idea
+*.md
+!README.md

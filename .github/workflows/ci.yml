@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test:
+    name: Lint, type-check & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm run build
+      - run: npm test
+
+  docker-build:
+    name: Build Docker image (no push)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: mcparr:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke-test the image boots and serves /health
+        run: |
+          docker run -d --name mcparr-ci -p 3000:3000 \
+            -e SONARR_URL=http://localhost:8989 -e SONARR_API_KEY=x mcparr:ci
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:3000/health; then echo "ok"; exit 0; fi
+            sleep 1
+          done
+          echo "health check failed"; docker logs mcparr-ci; exit 1
+
+  e2e:
+    name: E2E (real Sonarr + Radarr + mock indexer)
+    runs-on: ubuntu-latest
+    needs: lint-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start test stack
+        run: |
+          mkdir -p test/docker/media/tv test/docker/media/movies
+          docker compose -f test/docker/docker-compose.test.yml up -d
+      - name: Wait for Sonarr & Radarr APIs
+        run: |
+          for svc in "8989:abcdef0123456789abcdef0123456789" "7878:0123456789abcdef0123456789abcdef"; do
+            port="${svc%%:*}"; key="${svc##*:}"
+            echo "Waiting for port $port ..."
+            for i in $(seq 1 60); do
+              if curl -sf -H "X-Api-Key: $key" "http://localhost:$port/api/v3/system/status" >/dev/null; then
+                echo "port $port ready"; break
+              fi
+              sleep 3
+              if [ "$i" -eq 60 ]; then echo "timeout on port $port"; exit 1; fi
+            done
+          done
+      - name: Run E2E tests
+        run: npm run test:e2e
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker compose -f test/docker/docker-compose.test.yml logs --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose -f test/docker/docker-compose.test.yml down -v

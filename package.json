@@ -1,0 +1,43 @@
+{
+  "name": "mcparr",
+  "version": "0.1.0",
+  "description": "Model Context Protocol server for Sonarr (TV) and Radarr (movies) — manage your media library in natural language.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mcparr": "dist/index.js"
+  },
+  "files": ["dist", "skills", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "type-check": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "vitest run tests/unit",
+    "test:watch": "vitest tests/unit",
+    "test:e2e": "vitest run tests/e2e",
+    "test:all": "vitest run",
+    "e2e:up": "docker compose -f test/docker/docker-compose.test.yml up -d",
+    "e2e:down": "docker compose -f test/docker/docker-compose.test.yml down -v"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.21.1",
+    "gray-matter": "^4.0.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.10.5",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "undici": "^7.2.3",
+    "vitest": "^2.1.8"
+  }
+}
